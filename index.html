@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Transcribe</title>
+    <meta name="color-scheme" content="light dark">
+    <style>
+      :root {
+        --bg: #0a0c10;
+        --panel: #0f1217cc; /* translucent glass */
+        --panel-solid: #12161c;
+        --panel-2: #0c0f14cc;
+        --text: #eaf0f7;
+        --muted: #9fb0bf;
+        --brand: #6ea8ff;
+        --brand-2: #2c7be5;
+        --ok: #2ecc71;
+        --warn: #f1c40f;
+        --err: #ff6b6b;
+        --border: #1b2027;
+        --ring: color-mix(in oklab, var(--brand) 40%, transparent);
+        color-scheme: light dark;
+      }
+
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #f6f8fb;
+          --panel: #ffffffcc;
+          --panel-solid: #ffffff;
+          --panel-2: #f2f6fbcc;
+          --text: #0f141a;
+          --muted: #5f6b76;
+          --brand: #2c7be5;
+          --brand-2: #1b66cc;
+          --border: #e6ebf2;
+          --ring: color-mix(in oklab, var(--brand) 30%, transparent);
+        }
+      }
+
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(1200px 800px at -10% -20%, rgba(110,168,255,0.14), transparent),
+          radial-gradient(900px 700px at 115% 0%, rgba(46,213,115,0.12), transparent),
+          radial-gradient(1000px 600px at 50% 110%, rgba(255,107,107,0.08), transparent),
+          var(--bg);
+        color: var(--text);
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji";
+        line-height: 1.55;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      .wrap { max-width: 980px; margin: 36px auto; padding: 0 20px 36px; }
+
+      header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+      .brand { display:flex; align-items:center; gap:12px; }
+      .logo { width: 28px; height: 28px; border-radius: 10px; background: conic-gradient(from 140deg, var(--brand), #6df0a7, #ffd166, var(--brand)); box-shadow: 0 0 0 1px var(--ring), 0 8px 30px rgba(0,0,0,0.25); }
+      h1 { font-size: 22px; margin: 0; letter-spacing: 0.2px; }
+      .hint { color: var(--muted); font-size: 12px; }
+
+      .settings { background: var(--panel); backdrop-filter: saturate(120%) blur(8px); border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; box-shadow: 0 1px 0 rgba(0,0,0,0.15); }
+      details summary { cursor: pointer; list-style: none; }
+      details summary::-webkit-details-marker { display: none; }
+      .settings-row { display: grid; grid-template-columns: 140px 1fr auto; align-items: center; gap: 8px; margin-top: 8px; }
+
+      .grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+      @media (min-width: 880px) { .grid { grid-template-columns: 1fr 1fr; } }
+
+      .card { background: var(--panel); backdrop-filter: saturate(120%) blur(10px); border: 1px solid var(--border); border-radius: 14px; padding: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.03); }
+      .card h2 { font-size: 12px; margin: 0 0 10px; color: var(--muted); letter-spacing: 0.35px; text-transform: uppercase; }
+      .card-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+
+      .input, textarea { width: 100%; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); border-radius: 10px; padding: 12px 12px; font: inherit; box-shadow: inset 0 1px 0 rgba(255,255,255,0.03); }
+      .input:focus, textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--ring); }
+
+      .output { white-space: pre-wrap; min-height: 42vh; padding: 14px 14px; border-radius: 10px; background: linear-gradient(180deg, rgba(255,255,255,0.02), transparent), var(--panel-2); border: 1px solid var(--border); line-height: 1.7; }
+
+      .dz { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; }
+      .drop { position: relative; display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 12px; background: linear-gradient(180deg, rgba(255,255,255,0.04), transparent), var(--panel-2); border: 1px dashed color-mix(in oklab, var(--brand) 55%, var(--border)); transition: border-color .2s ease, transform .12s ease, background .2s ease; cursor: pointer; }
+      .drop:hover { transform: translateY(-1px); }
+      .drop.is-drag { border-color: var(--brand); box-shadow: 0 0 0 3px var(--ring); background: linear-gradient(180deg, rgba(255,255,255,0.06), transparent), var(--panel-2); }
+      .file-input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+      .file-meta { color: var(--muted); font-size: 12px; margin-top: 8px; }
+
+      .btn { appearance: none; border: 1px solid color-mix(in oklab, var(--brand) 65%, var(--border)); background: linear-gradient(180deg, color-mix(in oklab, var(--brand) 28%, transparent), transparent); color: var(--text); border-radius: 12px; padding: 11px 16px; font-weight: 700; letter-spacing: 0.2px; cursor: pointer; transition: transform .08s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease; box-shadow: 0 10px 30px rgba(44,123,229,0.18);
+      }
+      .btn:disabled { opacity: 0.6; cursor: not-allowed; box-shadow: none; }
+      .btn:hover { transform: translateY(-1px); }
+      .btn:active { transform: translateY(0); }
+      .btn.secondary { background: linear-gradient(180deg, rgba(255,255,255,0.02), transparent); border-color: var(--border); box-shadow: none; }
+
+      .status { display:inline-flex; align-items:center; gap:8px; font-size: 12px; color: var(--muted); padding: 6px 10px; border-radius: 999px; background: linear-gradient(180deg, rgba(255,255,255,0.03), transparent); border: 1px solid var(--border); }
+      .status.err { color: var(--err); border-color: color-mix(in oklab, var(--err) 50%, var(--border)); }
+      .status.ok { color: var(--ok); border-color: color-mix(in oklab, var(--ok) 50%, var(--border)); }
+      .spinner { width: 16px; height: 16px; border: 2px solid color-mix(in oklab, var(--brand) 60%, transparent); border-top-color: transparent; border-radius: 50%; display: inline-block; animation: spin .8s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+
+      .pill { display:inline-flex; align-items:center; gap:8px; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel); backdrop-filter: saturate(120%) blur(6px); }
+      .icon { width: 18px; height: 18px; opacity: 0.9; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="brand">
+          <div class="logo" aria-hidden="true"></div>
+          <div>
+            <h1>Transcribe</h1>
+            <div class="hint">Beautiful, simple transcription powered by OpenAI.</div>
+          </div>
+        </div>
+        <div class="settings">
+          <details>
+            <summary>Settings</summary>
+            <div class="settings-row">
+              <label for="endpoint">Backend endpoint</label>
+              <input id="endpoint" class="input" placeholder="/transcribe or http://localhost:8001/transcribe" />
+              <button id="save-endpoint" class="btn" title="Save endpoint">Save</button>
+            </div>
+            
+            <div class="hint" style="margin-top:6px">Default is local server at port 8001 when opened via file://</div>
+          </details>
+        </div>
+      </header>
+
+      <section class="card" style="margin-bottom: 14px;">
+        <h2>Choose File</h2>
+        <div class="dz">
+          <label class="drop" id="drop">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 3l3 6 6 .5-4.5 4 1.2 6.5L12 17l-5.7 3.9L7.5 13 3 9.5 9 9l3-6z" fill="currentColor" opacity=".45"></path>
+              <path d="M8 14h8M6 17h12" stroke="currentColor" stroke-width="1.5" opacity=".45" stroke-linecap="round"></path>
+            </svg>
+            <div>
+              <div style="font-weight:700; letter-spacing:.2px;">Click to choose or drag & drop</div>
+              <div class="hint">MP4 or audio file</div>
+            </div>
+            <input id="file" class="file-input" type="file" accept="video/mp4,audio/*" />
+          </label>
+          <button id="transcribeBtn" class="btn" title="Start transcription">
+            <span class="btn-label">Transcribe</span>
+          </button>
+        </div>
+        <div id="fileMeta" class="file-meta">No file selected.</div>
+        <div class="pill" style="margin-top:10px;">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" opacity=".25"/><circle cx="12" cy="12" r="4" fill="currentColor" opacity=".2"/></svg>
+          <span id="status" class="status" style="border:none; background:transparent; padding:0;">Ready</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-row" style="gap:10px">
+          <h2>Transcript</h2>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button id="clearBtn" class="btn secondary" title="Clear transcript">Clear</button>
+            <button id="copyBtn" class="btn secondary" title="Copy transcript">Copy</button>
+          </div>
+        </div>
+        <div id="output" class="output" aria-live="polite"></div>
+      </section>
+    </div>
+
+    <script>
+      (function () {
+        const $ = (id) => document.getElementById(id);
+        const fileInput = $("file");
+        const transcribeBtn = $("transcribeBtn");
+        const statusEl = $("status");
+        const fileMeta = $("fileMeta");
+        const output = $("output");
+        const copyBtn = $("copyBtn");
+        const clearBtn = $("clearBtn");
+        const endpointInput = $("endpoint");
+        const saveEndpointBtn = $("save-endpoint");
+        
+        const drop = $("drop");
+
+        const EP_KEY = "transcribe:endpoint";
+        const OUT_KEY = "transcribe:output";
+        
+
+        function defaultEndpoint() {
+          if (location.protocol === 'file:') return 'http://localhost:8001/transcribe';
+          return '/transcribe';
+        }
+        function getEndpoint() { return localStorage.getItem(EP_KEY) || defaultEndpoint(); }
+        function setStatus(msg, kind = "") {
+          statusEl.textContent = msg;
+          statusEl.className = "status" + (kind ? (" " + kind) : "");
+        }
+        function setLoading(on) {
+          if (on) {
+            transcribeBtn.disabled = true;
+            transcribeBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span> Transcribing…';
+          } else {
+            transcribeBtn.disabled = false;
+            transcribeBtn.innerHTML = '<span class="btn-label">Transcribe</span>';
+          }
+        }
+        function fmtBytes(n) {
+          if (!n && n !== 0) return '';
+          const u = ['B','KB','MB','GB','TB'];
+          let i = 0; let v = n;
+          while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+          return v.toFixed(v < 10 && i > 0 ? 1 : 0) + ' ' + u[i];
+        }
+        function updateFileMeta() {
+          const f = fileInput.files && fileInput.files[0];
+          if (!f) { fileMeta.textContent = 'No file selected.'; return; }
+          fileMeta.textContent = `${f.name} • ${fmtBytes(f.size)} • ${f.type || 'unknown type'}`;
+        }
+        async function copyOutput() {
+          const text = output.textContent || '';
+          if (!text.trim()) { setStatus('Nothing to copy.'); return; }
+          try {
+            if (navigator.clipboard && window.isSecureContext) {
+              await navigator.clipboard.writeText(text);
+            } else {
+              const ta = document.createElement('textarea');
+              ta.value = text; ta.setAttribute('readonly',''); ta.style.position='absolute'; ta.style.left='-9999px';
+              document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+          }
+          setStatus('Copied to clipboard', 'ok');
+          const original = copyBtn.textContent; copyBtn.textContent = 'Copied!'; copyBtn.disabled = true;
+          setTimeout(() => { copyBtn.textContent = original; copyBtn.disabled = false; }, 900);
+        } catch (e) { setStatus('Failed to copy', 'err'); }
+        }
+
+        function clearOutput() {
+          output.textContent = '';
+          try { localStorage.removeItem(OUT_KEY); } catch {}
+          setStatus('Cleared', 'ok');
+        }
+        async function transcribe() {
+          const f = fileInput.files && fileInput.files[0];
+          if (!f) { setStatus('Please choose a file first.'); return; }
+          setLoading(true); setStatus('Uploading…');
+          output.textContent = '';
+
+          const url = getEndpoint();
+          const form = new FormData();
+          form.append('audio', f, f.name);
+          try {
+            const res = await fetch(url, { method: 'POST', body: form });
+            if (!res.ok) {
+              const t = await res.text().catch(()=>'');
+              throw new Error(`HTTP ${res.status}: ${t || res.statusText}`);
+            }
+            const ct = res.headers.get('content-type') || '';
+            let text;
+            if (ct.includes('application/json')) {
+              const data = await res.json();
+              text = data.text || data.transcript || JSON.stringify(data);
+            } else {
+              text = await res.text();
+            }
+            output.textContent = text || '';
+            try { localStorage.setItem(OUT_KEY, text || ''); } catch {}
+            setStatus('Done', 'ok');
+          } catch (err) {
+            console.error(err);
+            setStatus(err?.message || 'Transcription failed', 'err');
+          } finally {
+            setLoading(false);
+          }
+        }
+
+        (function init() {
+          endpointInput.value = getEndpoint();
+          
+          saveEndpointBtn.addEventListener('click', () => {
+            const v = endpointInput.value.trim();
+            if (v) { localStorage.setItem(EP_KEY, v); setStatus('Endpoint saved: ' + v, 'ok'); }
+          });
+          
+          endpointInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveEndpointBtn.click(); }});
+
+          fileInput.addEventListener('change', updateFileMeta);
+          transcribeBtn.addEventListener('click', transcribe);
+          copyBtn.addEventListener('click', copyOutput);
+          clearBtn.addEventListener('click', clearOutput);
+
+          // Drag & drop on the pretty drop zone (no framework)
+          ;['dragenter','dragover'].forEach(evt => drop.addEventListener(evt, (e) => { e.preventDefault(); e.stopPropagation(); drop.classList.add('is-drag'); }));
+          ;['dragleave','dragend','drop'].forEach(evt => drop.addEventListener(evt, (e) => { e.preventDefault(); e.stopPropagation(); drop.classList.remove('is-drag'); }));
+          drop.addEventListener('drop', (e) => {
+            const files = e.dataTransfer?.files;
+            if (files && files.length) {
+              fileInput.files = files; // assign dropped files to input
+              updateFileMeta();
+            }
+          });
+
+          // Restore last transcript if present
+          try { const out = localStorage.getItem(OUT_KEY); if (out) output.textContent = out; } catch {}
+
+          if (location.protocol === 'file:') setStatus('Opened via file:// — default endpoint is localhost:8001');
+          updateFileMeta();
+        })();
+      })();
+    </script>
+  </body>
+        
+</html>
